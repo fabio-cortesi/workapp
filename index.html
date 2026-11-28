@@ -18,7 +18,12 @@ h3{font-size:13px;color:var(--mu);margin:14px 0 4px;font-weight:600}
 .card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px 14px;margin:0 0 10px}
 .row{display:flex;align-items:center;gap:10px;margin:0 0 8px}
 .row label{flex:1}
-input[type=number],select{padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+input[type=number],input[type=text],select{padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+input[type=text]{flex:1;min-width:0}
+.nv{display:flex;gap:6px;margin:0 0 14px}
+.nv a{flex:1;text-align:center;padding:10px 6px;border:1px solid var(--ln);border-radius:10px;color:var(--tx);text-decoration:none;font-weight:600;font-size:14px;background:var(--card)}
+.nv a.on{background:var(--ac);color:var(--on);border-color:var(--ac)}
+.cta{display:block;text-align:center;padding:16px;border-radius:12px;background:var(--ac);color:var(--on);font-weight:700;font-size:18px;text-decoration:none;margin:0 0 14px}
 input[type=number]{width:72px}
 .chk{display:flex;align-items:center;gap:8px;padding:6px 0}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--ac);flex:none}
@@ -57,8 +62,17 @@ summary{cursor:pointer;font-weight:600;min-height:28px}
 </head>
 <body>
 <main class="w">
+<nav class="nv" id="nav"><a href="#home" data-v="home">Home</a><a href="#allenati" data-v="allenati">Allenati</a><a href="#config" data-v="config">Configurazione</a></nav>
+<div id="v_home">
 <h1>Coach allenamenti</h1>
-<p class="mu">Anteprima del generatore: imposta i minuti e guarda come mescola gli esercizi.</p>
+<p class="mu" id="h_wk"></p>
+<a class="cta" href="#allenati">Allenati ora</a>
+<h3>Ultimi allenamenti</h3>
+<div id="h_ls"></div>
+</div>
+<div id="v_all" style="display:none">
+<h1>Allenati</h1>
+<p class="mu">Imposta i minuti e guarda come mescola gli esercizi.</p>
 <section class="card" id="setup">
 <div class="row"><label for="tm">Allenamento (minuti)</label><input id="tm" type="number" min="15" max="120" value="45"></div>
 <div class="row"><label for="sc" style="display:flex;gap:8px;align-items:center"><input id="sc" type="checkbox" checked> Stretching (minuti)</label><input id="st" type="number" min="1" max="60" value="15"></div>
@@ -68,7 +82,19 @@ summary{cursor:pointer;font-weight:600;min-height:28px}
 </section>
 <section id="out"></section>
 <details class="card" id="svd"><summary>Allenamenti salvati</summary><div id="svl"></div></details>
-<details class="card" id="libd"><summary>Libreria esercizi</summary><p class="sm">Spunta gli esercizi che il generatore può usare. Per ognuno decidi tu l’impatto (tempo e fatica), l’intervallo di ripetizioni (il generatore ne sceglie un valore a caso a ogni blocco) e i secondi per ripetizione. Gli swing partono disattivati.</p><div id="lib"></div></details>
+</div>
+<div id="v_cfg" style="display:none">
+<h1>Configurazione</h1>
+<section class="card"><b>Aggiungi un esercizio</b>
+<div class="row" style="margin-top:8px"><label for="x_n">Nome</label><input id="x_n" type="text" placeholder="es. Affondi laterali"></div>
+<div class="row"><label for="x_g">Gruppo</label><select id="x_g"><option value="G">Gambe</option><option value="A">Addominali</option><option value="B">Braccia e petto</option></select></div>
+<div class="row"><label for="x_t">Tipo</label><select id="x_t"><option value="r">A ripetizioni</option><option value="h">A tempo (solo tabata)</option></select></div>
+<div class="row"><label for="x_a">Da / a (rip. o secondi)</label><input id="x_a" type="number" min="1" value="10"><input id="x_b" type="number" min="1" value="15"></div>
+<div class="row"><label for="x_s">Secondi per ripetizione</label><input id="x_s" type="number" min="0.5" step="0.1" value="2.5"></div>
+<label class="chk"><input id="x_h" type="checkbox"> Alto impatto</label>
+<button class="pr" id="x_add">Aggiungi esercizio</button><p class="sm" id="x_m"></p></section>
+<details class="card" id="libd" open><summary>Libreria esercizi</summary><p class="sm">Spunta gli esercizi che il generatore può usare. Per ognuno decidi tu l’impatto (tempo e fatica), l’intervallo di ripetizioni (il generatore ne sceglie un valore a caso a ogni blocco) e i secondi per ripetizione. Gli swing partono disattivati.</p><div id="lib"></div></details>
+</div>
 <section id="run" class="card" style="display:none">
 <div class="hd"><b id="r_p"></b><span id="r_r"></span></div>
 <p class="sm" id="r_tt" style="text-align:center;margin:0"></p>
@@ -107,7 +133,8 @@ const TR=10,REST=30,WU=3;
 const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let off=ld('coach_off',['swi','swa']),ov=ld('coach_ov',{});
-const getE=()=>L.map(a=>{const o=ov[a[0]]||{},m=a[3]==='h'?5:1,r=o.r??Math.round(a[5]*.8/m)*m;return{id:a[0],n:a[1],g:a[2],t:a[3],s:o.s??a[4],r:r,R:Math.max(r,o.R??Math.round(a[5]*1.2/m)*m),hi:o.hi??a[6]}});
+const CU=ld('coach_cu',[]);
+const getE=()=>L.concat(CU).map(a=>{const o=ov[a[0]]||{},m=a[3]==='h'?5:1,r=o.r??Math.round(a[5]*.8/m)*m;return{id:a[0],n:a[1],g:a[2],t:a[3],s:o.s??a[4],r:r,R:Math.max(r,o.R??Math.round(a[5]*1.2/m)*m),hi:o.hi??a[6]}});
 const exT=e=>e.t==='h'?e.q:Math.round(e.s*e.q);
 const qty=e=>{const st=e.t==='h'?5:1,n=Math.floor((e.R-e.r)/st);return e.r+st*Math.floor(Math.random()*(n+1))};
 const mn=s=>Math.round(s/60);
@@ -192,6 +219,7 @@ function lib(){
         '<select data-id="'+i+'" data-f="hi"><option value="0">Basso impatto</option><option value="1"'+(e.hi?' selected':'')+'>Alto impatto</option></select>'+
         '<label>'+(hold?'sec':'rip.')+' da <input type="number" min="1" data-id="'+i+'" data-f="r" value="'+e.r+'"></label><label>a <input type="number" min="1" data-id="'+i+'" data-f="R" value="'+e.R+'"></label>'+
         (hold?'':'<label>s/rip. <input type="number" min="0.5" step="0.1" data-id="'+i+'" data-f="s" value="'+e.s+'"></label>')+
+        (i[0]==='u'?'<button data-del="'+i+'" style="padding:6px 10px;min-height:0">Elimina</button>':'')+
         '</div></div>';
     }
   }
@@ -276,7 +304,7 @@ function fin(){
   clearInterval(R.tm);try{R.lock&&R.lock.release()}catch(e){}
   R.cur={ty:'end',n:'Allenamento completato 🎉',sub:'Allenamento '+fm(R.te)+(PLAN.use?' · stretching '+fm(R.clock-R.te):'')};R.q=[];
   [0,180,360,580].forEach((d,i)=>setTimeout(()=>bp([880,1047,1320,1760][i],.25,.5),d));
-  draw2();drawList();$('r_st').textContent='Chiudi';$('r_pz').style.display='none';$('r_sk').style.display='none';$('r_sv').style.display='';
+  saveHist();draw2();drawList();$('r_st').textContent='Chiudi';$('r_pz').style.display='none';$('r_sk').style.display='none';$('r_sv').style.display='';
 }
 function tick(){
   if(R.paused)return;
@@ -306,7 +334,7 @@ function draw2(){
 function run(){
   if(!PLAN)return;
   R={q:[{ty:'warm',sec:WU*60,n:'Riscaldamento',sub:'Mobilità di anche e spalle, andature leggere'}],cur:null,clock:0,st:0,bi:0,rst:REST,bl:PLAN.bl.map(b=>Object.assign({},b,{ex:b.ex.map(e=>Object.assign({},e))})),paused:false,last:performance.now(),note:'In linea',lb:-1,sd:0,cb:null,ci:-1};
-  ['setup','out','svd','libd'].forEach(i=>$(i).style.display='none');$('run').style.display='';$('r_pz').style.display='';$('r_sk').style.display='';$('r_sv').style.display='none';$('r_sv').textContent='Salva allenamento';$('r_sv').disabled=false;
+  ['nav','v_home','v_all','v_cfg'].forEach(i=>$(i).style.display='none');$('run').style.display='';$('r_pz').style.display='';$('r_sk').style.display='';$('r_sv').style.display='none';$('r_sv').textContent='Salva allenamento';$('r_sv').disabled=false;
   $('r_st').textContent='Stop';
   try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{R.lock=l}).catch(()=>{})}catch(e){}
   adv();R.tm=setInterval(tick,200);
@@ -314,7 +342,7 @@ function run(){
 function endRun(){
   clearInterval(R.tm);try{R.lock&&R.lock.release()}catch(e){}
   if(window.speechSynthesis)speechSynthesis.cancel();
-  $('run').style.display='none';['setup','out','svd','libd'].forEach(i=>$(i).style.display='');
+  $('run').style.display='none';location.hash='#home';route();
 }
 const gs=()=>ld('coach_saved',[]);
 function drawList(){
@@ -373,7 +401,47 @@ $('r_k').onclick=()=>{const c=R.cur;if(c&&c.ty==='ok'){c.b.rd=(c.b.rd||0)+1;cali
 $('r_pz').onclick=()=>{R.paused=!R.paused;R.last=performance.now();draw2()};
 $('r_sk').onclick=()=>{if(R.cur.ty!=='end')adv()};
 $('r_st').onclick=endRun;
-lib();
+function saveHist(){
+  const bl=R.bl.filter(b=>!b.sk&&b.t0!==undefined).map(b=>({t:b.type,r:b.type==='T'?8:(b.rd||0),s:Math.round((b.t1??R.clock)-b.t0),ex:b.ex.map(e=>b.type==='T'?e.n:e.q+' × '+e.n)}));
+  const a=ld('coach_hist',[]);
+  a.unshift({d:Date.now(),tr:PLAN.train,du:Math.round(R.te),st:PLAN.use?Math.round(R.clock-R.te):0,bl});
+  sv('coach_hist',a.slice(0,60));
+}
+function drawHome(){
+  const h=ld('coach_hist',[]),m=new Date();m.setHours(0,0,0,0);m.setDate(m.getDate()-((m.getDay()+6)%7));
+  const wk=h.filter(x=>x.d>=m.getTime()).length;
+  $('h_wk').textContent='Questa settimana: '+wk+(wk===1?' allenamento':' allenamenti')+' su 3';
+  $('h_ls').innerHTML=h.length?h.slice(0,10).map(x=>{
+    const d=new Date(x.d),dt=d.toLocaleDateString('it-IT',{weekday:'short',day:'2-digit',month:'2-digit'})+' · '+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+    return '<details class="card"><summary>'+dt+' · '+mn(x.du)+' min'+(x.st?' + '+mn(x.st)+' di stretching':'')+'</summary>'+x.bl.map((b,i)=>'<div class="li"><b>Blocco '+(i+1)+' · '+(b.t==='T'?'Tabata':'Circuito')+'</b><span class="mt">'+fm(b.s)+'</span><small>'+(b.t==='T'?'':b.r+' giri · ')+b.ex.join(' · ')+'</small></div>').join('')+'</details>';
+  }).join(''):'<p class="sm">Ancora nessun allenamento completato.</p>';
+}
+function route(){
+  const v=['home','allenati','config'].includes(location.hash.slice(1))?location.hash.slice(1):'home';
+  $('v_home').style.display=v==='home'?'':'none';
+  $('v_all').style.display=v==='allenati'?'':'none';
+  $('v_cfg').style.display=v==='config'?'':'none';
+  $('nav').style.display='';
+  document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  if(v==='home')drawHome();
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',()=>{if($('run').style.display==='none')route()});
+$('x_add').onclick=()=>{
+  const n=$('x_n').value.replace(/[<>&"]/g,'').trim(),t=$('x_t').value,a=Math.max(1,+$('x_a').value||1),b=Math.max(a,+$('x_b').value||a);
+  if(!n){$('x_m').textContent='Scrivi il nome dell’esercizio.';return}
+  const id='u'+Date.now();
+  CU.push([id,n,$('x_g').value,t,t==='h'?0:(+$('x_s').value||2.5),Math.round((a+b)/2),$('x_h').checked?1:0]);
+  ov[id]={r:a,R:b};sv('coach_cu',CU);sv('coach_ov',ov);
+  $('x_n').value='';$('x_m').textContent='Aggiunto: '+n;lib();
+};
+$('lib').addEventListener('click',ev=>{
+  const i=ev.target.dataset.del;if(!i)return;
+  const k=CU.findIndex(x=>x[0]===i);if(k>=0)CU.splice(k,1);
+  delete ov[i];off=off.filter(x=>x!==i);
+  sv('coach_cu',CU);sv('coach_ov',ov);sv('coach_off',off);lib();
+});
+lib();drawHome();route();
 </script>
 </body>
 </html>
